@@ -91,7 +91,7 @@ cd PrepForge
 
 ### 3. Run the application
 
-Simply open `index.html` in your preferred web browser.
+Simply open `PrepTutor.html` in your preferred web browser (or host the folder on GitHub Pages — `index.html` redirects to it).
 
 For a better development experience, use the **Live Server** extension in VS Code.
 
@@ -116,10 +116,20 @@ Every change is automatically saved to your browser's local storage.
 Download your complete question bank as a JSON backup.
 
 ### Import
-Import a previously exported JSON file and choose to:
+Import a previously exported JSON file — it is merged with existing data, and the newer copy of each question wins (`updatedAt`).
 
-- Merge with existing data
-- Replace existing data
+### GitHub Sync (Gist)
+- Connect a **secret Gist** + token once per device (Sync tab)
+- **Push** uploads your question bank as a new Gist revision — GitHub keeps every version
+- **Pull** merges the latest version into this device (per-question smart merge)
+- Browse **version history** and restore any older version (optionally force-push it)
+
+#### Setup (once per device)
+1. Create a token with only the `gist` scope: https://github.com/settings/tokens/new?scopes=gist
+2. Create a **secret gist** at https://gist.github.com with a file named `preptutor-data.json` (content `{}` is fine)
+3. Open **Sync** in the app → paste the Gist ID + token → **Test & Connect**
+
+The token stays in that browser's `localStorage` and is sent only to `api.github.com`.
 
 ---
 
@@ -147,13 +157,10 @@ Example:
 ## 📁 Project Structure
 
 ```
-PrepForge/
+PrepTutor/
 │
-├── index.html
-├── css/
-├── js/
-├── assets/
-├── screenshots/
+├── index.html      # redirects to PrepTutor.html (for GitHub Pages)
+├── PrepTutor.html  # the entire app (single file)
 └── README.md
 ```
 
