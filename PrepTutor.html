@@ -258,7 +258,10 @@
         .pulse-glow { animation: pulse-glow 2s ease infinite; }
 
         /* Responsive */
+        .mobile-header { display: none; position: fixed; top: 0; left: 0; right: 0; height: 56px; background: var(--bg2); border-bottom: 1px solid var(--border); z-index: 30; padding: 0 16px; align-items: center; justify-content: space-between; }
+        .mobile-header .btn-icon { width: 42px; height: 42px; font-size: 17px; }
         @media (max-width: 768px) {
+            .mobile-header { display: flex; }
             .sidebar { transform: translateX(-100%); }
             .sidebar.open { transform: translateX(0); }
             .sidebar-overlay.open { display: block; }
@@ -319,8 +322,9 @@
     </aside>
 
     <!-- Mobile Header -->
-    <div style="display:none; position:fixed; top:0; left:0; right:0; height:56px; background:var(--bg2); border-bottom:1px solid var(--border); z-index:30; padding:0 16px; align-items:center; justify-content:space-between;" id="mobileHeader">
-        <button class="btn-icon" onclick="toggleSidebar(true)"><i class="fa-solid fa-bars"></i></button>
+    <!-- Mobile Header (shown by CSS on narrow screens — no JS needed) -->
+    <div class="mobile-header" id="mobileHeader">
+        <button class="btn-icon" onclick="toggleSidebar(true)" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
         <div style="display:flex; align-items:center; gap:8px;">
             <i class="fa-solid fa-fire-flame-curved" style="color:var(--accent);"></i>
             <span style="font-family:'Space Grotesk'; font-weight:700;">PrepForge</span>
@@ -437,9 +441,14 @@
     }
 
     // ==================== STORAGE ====================
-    function save() { localStorage.setItem('prepforge_q', JSON.stringify(questions)); }
+    // localStorage can throw (private mode, blocked cookies, quota) — never let that kill the app.
+    let storageBlocked = false;
+    function lsGet(k) { try { return localStorage.getItem(k); } catch(e) { storageBlocked = true; return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch(e) { storageBlocked = true; } }
+    function lsRemove(k) { try { localStorage.removeItem(k); } catch(e) {} }
+    function save() { lsSet('prepforge_q', JSON.stringify(questions)); }
     function load() {
-        const d = localStorage.getItem('prepforge_q');
+        const d = lsGet('prepforge_q');
         if (d) {
             try { questions = JSON.parse(d).map(normalizeQuestion); }
             catch(e) { questions = sampleBank(); save(); }
@@ -1434,7 +1443,7 @@
     }
     function loadSyncSettings() {
         try {
-            const d = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+            const d = JSON.parse(lsGet(SYNC_KEY) || 'null');
             if (d && typeof d === 'object') {
                 ['gistId', 'token', 'device', 'filename'].forEach(k => { if (typeof d[k] === 'string') syncSettings[k] = d[k]; });
                 if (d.state && typeof d.state === 'object') {
@@ -1446,13 +1455,11 @@
         } catch(e) {}
     }
     function saveSyncSettings() {
-        try {
-            localStorage.setItem(SYNC_KEY, JSON.stringify({
-                gistId: syncSettings.gistId, token: syncSettings.token,
-                device: syncSettings.device, filename: syncSettings.filename,
-                state: { sha: syncState.sha, lastSyncedAt: syncState.lastSyncedAt, base: syncState.base }
-            }));
-        } catch(e) { toast('Could not save sync settings (storage full?)', 'error'); }
+        lsSet(SYNC_KEY, JSON.stringify({
+            gistId: syncSettings.gistId, token: syncSettings.token,
+            device: syncSettings.device, filename: syncSettings.filename,
+            state: { sha: syncState.sha, lastSyncedAt: syncState.lastSyncedAt, base: syncState.base }
+        }));
     }
     function updateNavSyncBadge() {
         const dot = document.getElementById('syncDot');
@@ -1589,7 +1596,7 @@
         }
     }
     function syncDisconnect() {
-        localStorage.removeItem(SYNC_KEY);
+        lsRemove(SYNC_KEY);
         syncSettings = { gistId: '', token: '', device: '', filename: 'preptutor-data.json' };
         syncState = { base: null, sha: null, lastSyncedAt: null, remoteAhead: false, needsPush: false, lastError: null };
         syncHistoryCache = null;
@@ -2032,15 +2039,28 @@
     // ==================== RESPONSIVE ====================
     function checkMobile() {
         const mobile = window.innerWidth <= 768;
-        document.getElementById('mobileHeader').style.display = mobile ? 'flex' : 'none';
-        document.getElementById('mainContent').style.paddingTop = mobile ? '72px' : '32px';
+        const m = document.getElementById('mainContent');
+        if (m) m.style.paddingTop = mobile ? '72px' : '32px';
+        if (!mobile) {
+            const sb = document.getElementById('sidebar');
+            if (sb) sb.classList.remove('open');
+            const ov = document.getElementById('sidebarOverlay');
+            if (ov) ov.classList.remove('open');
+        }
     }
     window.addEventListener('resize', checkMobile);
+    window.addEventListener('orientationchange', () => setTimeout(checkMobile, 150));
 
     // ==================== INIT ====================
-    load();
+    try { load(); } catch(e) { console.error('load failed:', e); }
     checkMobile();
-    render();
+    try { render(); }
+    catch(e) {
+        console.error('render failed:', e);
+        const m = document.getElementById('mainContent');
+        if (m) m.innerHTML = '<div class="card" style="margin:24px; padding:20px; font-size:14px;"><b>App failed to start.</b><br>' + esc(e && e.message ? e.message : 'unknown error') + '</div>';
+    }
+    if (storageBlocked) setTimeout(() => toast('Browser storage is blocked — changes will not persist. Turn off private/incognito mode.', 'error'), 800);
     syncCheckRemote();
     </script>
 </body>
